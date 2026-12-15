@@ -50,7 +50,9 @@ from ecoscope.platform.tasks.analysis import (
 )
 from ecoscope.platform.tasks.analysis import create_meshgrid as create_meshgrid
 from ecoscope.platform.tasks.config import set_string_var as set_string_var
-from ecoscope.platform.tasks.groupby import groupbykey as groupbykey
+from ecoscope.platform.tasks.groupby import (
+    groupbykey_passthrough_skip as groupbykey_passthrough_skip,
+)
 from ecoscope.platform.tasks.groupby import split_groups as split_groups
 from ecoscope.platform.tasks.io import persist_text as persist_text
 from ecoscope.platform.tasks.results import (
@@ -77,9 +79,7 @@ from ecoscope.platform.tasks.results._pydeck import (
     create_geoarrow_scatterplot_layer as create_geoarrow_scatterplot_layer,
 )
 from ecoscope.platform.tasks.skip import all_geometry_are_none as all_geometry_are_none
-from ecoscope.platform.tasks.skip import (
-    any_keyed_iterables_are_skips as any_keyed_iterables_are_skips,
-)
+from ecoscope.platform.tasks.skip import maybe_skip_df as maybe_skip_df
 from ecoscope.platform.tasks.skip import never as never
 from ecoscope.platform.tasks.transformation import (
     add_spatial_index as add_spatial_index,
@@ -116,7 +116,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("workflow_details")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -124,6 +123,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("workflow_details") or {}))
         .call()
     )
@@ -133,7 +133,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("er_client_name")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -141,6 +140,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("er_client_name") or {}))
         .call()
     )
@@ -150,7 +150,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("time_range")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -158,6 +157,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(time_format="%d %b %Y %H:%M:%S", **(params.get("time_range") or {}))
         .call()
     )
@@ -167,7 +167,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("get_timezone")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -175,6 +174,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(time_range=time_range, **(params.get("get_timezone") or {}))
         .call()
     )
@@ -184,7 +184,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
         .set_task_instance_id("get_events_data")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -192,6 +191,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             client=er_client_name,
             time_range=time_range,
@@ -219,7 +219,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("convert_to_user_timezone")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -227,6 +226,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=get_events_data,
             timezone=get_timezone,
@@ -236,12 +236,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del get_timezone, get_events_data
+
     extract_reported_by = (
         task(extract_value_from_json_column)
         .validate()
         .set_task_instance_id("extract_reported_by")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -249,6 +250,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=convert_to_user_timezone,
             column_name="reported_by",
@@ -261,12 +263,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del convert_to_user_timezone
+
     groupers = (
         task(set_groupers)
         .validate()
         .set_task_instance_id("groupers")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -274,6 +277,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("groupers") or {}))
         .call()
     )
@@ -283,7 +287,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("spatial_group_ids")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -291,6 +294,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(groupers=groupers, **(params.get("spatial_group_ids") or {}))
         .call()
     )
@@ -300,7 +304,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
         .set_task_instance_id("fetch_all_spatial_feature_groups")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -308,6 +311,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             client=er_client_name,
             **(params.get("fetch_all_spatial_feature_groups") or {}),
@@ -315,18 +319,20 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .map(argnames=["spatial_features_group_name"], argvalues=spatial_group_ids)
     )
 
+    del er_client_name, spatial_group_ids
+
     resolved_groupers = (
         task(resolve_spatial_feature_groups_for_spatial_groupers)
         .validate()
         .set_task_instance_id("resolved_groupers")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             groupers=groupers,
             spatial_feature_groups=fetch_all_spatial_feature_groups,
@@ -335,12 +341,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del groupers, fetch_all_spatial_feature_groups
+
     filter_events = (
         task(apply_reloc_coord_filter)
         .validate()
         .set_task_instance_id("filter_events")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -348,6 +355,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=extract_reported_by,
             roi_gdf=None,
@@ -358,12 +366,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del extract_reported_by
+
     events_add_temporal_index = (
         task(add_temporal_index)
         .validate()
         .set_task_instance_id("events_add_temporal_index")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -371,6 +380,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=filter_events,
             time_col="time",
@@ -382,12 +392,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del filter_events
+
     events_add_spatial_index = (
         task(add_spatial_index)
         .validate()
         .set_task_instance_id("events_add_spatial_index")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -395,6 +406,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             gdf=events_add_temporal_index,
             groupers=resolved_groupers,
@@ -403,12 +415,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del events_add_temporal_index
+
     events_colormap = (
         task(apply_color_map)
         .validate()
         .set_task_instance_id("events_colormap")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -416,11 +429,14 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=events_add_spatial_index,
             input_column_name="event_type",
             colormap="tab20b",
             output_column_name="event_type_colormap",
+            no_data_color=None,
+            no_data_value=None,
             **(params.get("events_colormap") or {}),
         )
         .call()
@@ -431,7 +447,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("set_bar_chart_title")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -439,6 +454,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(var="Events Bar Chart", **(params.get("set_bar_chart_title") or {}))
         .call()
     )
@@ -448,7 +464,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("set_events_map_title")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -456,6 +471,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(var="Events Map", **(params.get("set_events_map_title") or {}))
         .call()
     )
@@ -465,7 +481,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("set_pie_chart_title")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -473,6 +488,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(var="Events Pie Chart", **(params.get("set_pie_chart_title") or {}))
         .call()
     )
@@ -482,7 +498,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("set_fd_map_title")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -490,6 +505,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(var="Event Count Map", **(params.get("set_fd_map_title") or {}))
         .call()
     )
@@ -499,7 +515,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("split_event_groups")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -507,6 +522,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=events_colormap,
             groupers=resolved_groupers,
@@ -515,12 +531,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del events_colormap
+
     events_bar_chart = (
         task(draw_time_series_bar_chart)
         .validate()
         .set_task_instance_id("events_bar_chart")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -528,6 +545,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             x_axis="time",
             y_axis="event_type_display",
@@ -540,6 +558,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "xaxis": {"title": "Time"},
             },
             widget_id=set_bar_chart_title,
+            output_type="html",
             **(params.get("events_bar_chart") or {}),
         )
         .mapvalues(argnames=["dataframe"], argvalues=split_event_groups)
@@ -550,7 +569,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("events_bar_chart_html_url")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -558,6 +576,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filename_suffix="v2",
@@ -566,30 +585,33 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["text"], argvalues=events_bar_chart)
     )
 
+    del events_bar_chart
+
     events_bar_chart_widget = (
         task(create_plot_widget_single_view)
         .validate()
         .set_task_instance_id("events_bar_chart_widget")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             title=set_bar_chart_title, **(params.get("events_bar_chart_widget") or {})
         )
         .map(argnames=["view", "data"], argvalues=events_bar_chart_html_url)
     )
 
+    del set_bar_chart_title, events_bar_chart_html_url
+
     grouped_bar_plot_widget_merge = (
         task(merge_widget_views)
         .validate()
         .set_task_instance_id("grouped_bar_plot_widget_merge")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -597,6 +619,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             widgets=events_bar_chart_widget,
             **(params.get("grouped_bar_plot_widget_merge") or {}),
@@ -604,12 +627,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del events_bar_chart_widget
+
     rename_display_columns = (
         task(map_columns)
         .validate()
         .set_task_instance_id("rename_display_columns")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -617,6 +641,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             drop_columns=[],
             retain_columns=[],
@@ -638,7 +663,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("base_map_defs")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -646,16 +670,36 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("base_map_defs") or {}))
         .call()
     )
+
+    events_for_map = (
+        task(maybe_skip_df)
+        .validate()
+        .set_task_instance_id("events_for_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+                all_geometry_are_none,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(skip=False, **(params.get("events_for_map") or {}))
+        .mapvalues(argnames=["df"], argvalues=rename_display_columns)
+    )
+
+    del rename_display_columns
 
     persist_events_parquet = (
         task(persist_geoarrow_for_pydeck)
         .validate()
         .set_task_instance_id("persist_events_parquet")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -664,39 +708,41 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filename=None,
             **(params.get("persist_events_parquet") or {}),
         )
-        .mapvalues(argnames=["gdf"], argvalues=rename_display_columns)
+        .mapvalues(argnames=["gdf"], argvalues=events_for_map)
     )
 
     combine_events_gdf_and_url = (
-        task(groupbykey)
+        task(groupbykey_passthrough_skip)
         .validate()
         .set_task_instance_id("combine_events_gdf_and_url")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
-                any_keyed_iterables_are_skips,
+                never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            iterables=[rename_display_columns, persist_events_parquet],
+            iterables=[events_for_map, persist_events_parquet],
             **(params.get("combine_events_gdf_and_url") or {}),
         )
         .call()
     )
+
+    del events_for_map, persist_events_parquet
 
     grouped_events_map_layer = (
         task(create_geoarrow_scatterplot_layer)
         .validate()
         .set_task_instance_id("grouped_events_map_layer")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -705,6 +751,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             layer_style={"get_fill_color": "event_type_colormap", "get_radius": 5},
             legend={
@@ -720,12 +767,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
     )
 
+    del combine_events_gdf_and_url
+
     grouped_events_ecomap = (
         task(draw_map)
         .validate()
         .set_task_instance_id("grouped_events_ecomap")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -733,6 +781,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             output_type="json",
             title=None,
@@ -751,18 +800,20 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["geo_layers"], argvalues=grouped_events_map_layer)
     )
 
+    del grouped_events_map_layer
+
     grouped_events_map_widget = (
         task(create_map_v2_widget_single_view)
         .validate()
         .set_task_instance_id("grouped_events_map_widget")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             title=set_events_map_title,
             **(params.get("grouped_events_map_widget") or {}),
@@ -770,12 +821,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .map(argnames=["view", "data"], argvalues=grouped_events_ecomap)
     )
 
+    del set_events_map_title, grouped_events_ecomap
+
     grouped_events_map_widget_merge = (
         task(merge_widget_views)
         .validate()
         .set_task_instance_id("grouped_events_map_widget_merge")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -783,6 +835,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             widgets=grouped_events_map_widget,
             **(params.get("grouped_events_map_widget_merge") or {}),
@@ -790,12 +843,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del grouped_events_map_widget
+
     grouped_events_pie_chart = (
         task(draw_pie_chart)
         .validate()
         .set_task_instance_id("grouped_events_pie_chart")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -803,6 +857,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             value_column="event_type_display",
             color_column="event_type_colormap",
@@ -810,6 +865,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             label_column=None,
             layout_style=None,
             widget_id=set_pie_chart_title,
+            output_type="html",
             **(params.get("grouped_events_pie_chart") or {}),
         )
         .mapvalues(argnames=["dataframe"], argvalues=split_event_groups)
@@ -820,7 +876,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("grouped_pie_chart_html_urls")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -828,6 +883,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filename_suffix="v2",
@@ -836,18 +892,20 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["text"], argvalues=grouped_events_pie_chart)
     )
 
+    del grouped_events_pie_chart
+
     grouped_events_pie_chart_widgets = (
         task(create_plot_widget_single_view)
         .validate()
         .set_task_instance_id("grouped_events_pie_chart_widgets")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             title=set_pie_chart_title,
             **(params.get("grouped_events_pie_chart_widgets") or {}),
@@ -855,12 +913,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .map(argnames=["view", "data"], argvalues=grouped_pie_chart_html_urls)
     )
 
+    del set_pie_chart_title, grouped_pie_chart_html_urls
+
     grouped_events_pie_widget_merge = (
         task(merge_widget_views)
         .validate()
         .set_task_instance_id("grouped_events_pie_widget_merge")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -868,6 +927,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             widgets=grouped_events_pie_chart_widgets,
             **(params.get("grouped_events_pie_widget_merge") or {}),
@@ -875,12 +935,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del grouped_events_pie_chart_widgets
+
     events_meshgrid = (
         task(create_meshgrid)
         .validate()
         .set_task_instance_id("events_meshgrid")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -889,6 +950,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             aoi=events_add_spatial_index,
             intersecting_only=False,
@@ -897,12 +959,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del events_add_spatial_index
+
     grouped_events_count_map = (
         task(calculate_feature_density)
         .validate()
         .set_task_instance_id("grouped_events_count_map")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -910,6 +973,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             meshgrid=events_meshgrid,
             geometry_type="point",
@@ -919,12 +983,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["geodataframe"], argvalues=split_event_groups)
     )
 
+    del split_event_groups, events_meshgrid
+
     sort_event_count_values = (
         task(sort_values)
         .validate()
         .set_task_instance_id("sort_event_count_values")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -932,6 +997,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             column_name="density",
             ascending=True,
@@ -941,12 +1007,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["df"], argvalues=grouped_events_count_map)
     )
 
+    del grouped_events_count_map
+
     drop_nan_values = (
         task(drop_nan_values_by_column)
         .validate()
         .set_task_instance_id("drop_nan_values")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -954,16 +1021,18 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(column_name="density", **(params.get("drop_nan_values") or {}))
         .mapvalues(argnames=["df"], argvalues=sort_event_count_values)
     )
+
+    del sort_event_count_values
 
     classify_fd = (
         task(apply_classification)
         .validate()
         .set_task_instance_id("classify_fd")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -971,22 +1040,25 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             input_column_name="density",
             output_column_name="density_bins",
             classification_options={"scheme": "equal_interval", "k": 10},
             label_options={"label_ranges": True, "label_decimals": 0},
+            no_data_label=None,
             **(params.get("classify_fd") or {}),
         )
         .mapvalues(argnames=["df"], argvalues=drop_nan_values)
     )
+
+    del drop_nan_values
 
     grouped_fd_colormap = (
         task(apply_color_map)
         .validate()
         .set_task_instance_id("grouped_fd_colormap")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -994,21 +1066,25 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             input_column_name="density_bins",
             colormap="RdYlGn_r",
             output_column_name="density_colormap",
+            no_data_color=None,
+            no_data_value=None,
             **(params.get("grouped_fd_colormap") or {}),
         )
         .mapvalues(argnames=["df"], argvalues=classify_fd)
     )
+
+    del classify_fd
 
     rename_density_output = (
         task(map_columns)
         .validate()
         .set_task_instance_id("rename_density_output")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1016,6 +1092,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             drop_columns=[],
             retain_columns=[],
@@ -1027,12 +1104,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["df"], argvalues=grouped_fd_colormap)
     )
 
+    del grouped_fd_colormap
+
     event_count_crs = (
         task(convert_crs)
         .validate()
         .set_task_instance_id("event_count_crs")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1040,16 +1118,38 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(crs="EPSG:4326", **(params.get("event_count_crs") or {}))
         .mapvalues(argnames=["df"], argvalues=rename_density_output)
     )
+
+    del rename_density_output
+
+    event_count_for_map = (
+        task(maybe_skip_df)
+        .validate()
+        .set_task_instance_id("event_count_for_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+                all_geometry_are_none,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(skip=False, **(params.get("event_count_for_map") or {}))
+        .mapvalues(argnames=["df"], argvalues=event_count_crs)
+    )
+
+    del event_count_crs
 
     persist_event_count_parquet = (
         task(persist_geoarrow_for_pydeck)
         .validate()
         .set_task_instance_id("persist_event_count_parquet")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1058,39 +1158,41 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filename=None,
             **(params.get("persist_event_count_parquet") or {}),
         )
-        .mapvalues(argnames=["gdf"], argvalues=event_count_crs)
+        .mapvalues(argnames=["gdf"], argvalues=event_count_for_map)
     )
 
     combine_events_count_gdf_and_url = (
-        task(groupbykey)
+        task(groupbykey_passthrough_skip)
         .validate()
         .set_task_instance_id("combine_events_count_gdf_and_url")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
-                any_keyed_iterables_are_skips,
+                never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            iterables=[event_count_crs, persist_event_count_parquet],
+            iterables=[event_count_for_map, persist_event_count_parquet],
             **(params.get("combine_events_count_gdf_and_url") or {}),
         )
         .call()
     )
+
+    del event_count_for_map, persist_event_count_parquet
 
     grouped_fd_map_layer = (
         task(create_geoarrow_polygon_layer)
         .validate()
         .set_task_instance_id("grouped_fd_map_layer")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1099,6 +1201,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             layer_style={
                 "get_fill_color": "density_colormap",
@@ -1115,12 +1218,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
     )
 
+    del combine_events_count_gdf_and_url
+
     grouped_fd_ecomap = (
         task(draw_map)
         .validate()
         .set_task_instance_id("grouped_fd_ecomap")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1128,6 +1232,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             output_type="json",
             title=None,
@@ -1146,28 +1251,31 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["geo_layers"], argvalues=grouped_fd_map_layer)
     )
 
+    del base_map_defs, grouped_fd_map_layer
+
     grouped_fd_map_widget = (
         task(create_map_v2_widget_single_view)
         .validate()
         .set_task_instance_id("grouped_fd_map_widget")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(title=set_fd_map_title, **(params.get("grouped_fd_map_widget") or {}))
         .map(argnames=["view", "data"], argvalues=grouped_fd_ecomap)
     )
+
+    del set_fd_map_title, grouped_fd_ecomap
 
     grouped_fd_map_widget_merge = (
         task(merge_widget_views)
         .validate()
         .set_task_instance_id("grouped_fd_map_widget_merge")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1175,6 +1283,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             widgets=grouped_fd_map_widget,
             **(params.get("grouped_fd_map_widget_merge") or {}),
@@ -1182,12 +1291,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del grouped_fd_map_widget
+
     events_dashboard = (
         task(gather_dashboard)
         .validate()
         .set_task_instance_id("events_dashboard")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1195,6 +1305,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             details=workflow_details,
             widgets=[
@@ -1208,6 +1319,16 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             **(params.get("events_dashboard") or {}),
         )
         .call()
+    )
+
+    del (
+        workflow_details,
+        time_range,
+        resolved_groupers,
+        grouped_bar_plot_widget_merge,
+        grouped_events_map_widget_merge,
+        grouped_events_pie_widget_merge,
+        grouped_fd_map_widget_merge,
     )
 
     return events_dashboard

@@ -1,7 +1,7 @@
 id: events
 requirements:
   - name: ecoscope-platform
-    version: 2.31.0
+    version: 2.49.0
     channel: https://repo.prefix.dev/ecoscope-workflows/
   # ecoscope-platform already declares this exact pydeck dependency. it is
   # re-stated here as a workaround for a known issue. for further detail, see:
@@ -166,6 +166,8 @@ workflow:
       input_column_name: event_type
       colormap: tab20b
       output_column_name: event_type_colormap
+      no_data_color: null
+      no_data_value: null
   - name: Set Bar Chart Title
     id: set_bar_chart_title
     task: set_string_var
@@ -213,6 +215,7 @@ workflow:
             xaxis:
               title: "Time"
           widget_id: ${{ workflow.set_bar_chart_title.return }}
+          output_type: "html"
         mapvalues:
           argnames: dataframe
           argvalues: ${{ workflow.split_event_groups.return }}
@@ -370,6 +373,7 @@ workflow:
       label_column: null
       layout_style: null
       widget_id: ${{ workflow.set_pie_chart_title.return }}
+      output_type: "html"
     mapvalues:
       argnames: dataframe
       argvalues: ${{ workflow.split_event_groups.return }}
@@ -455,6 +459,7 @@ workflow:
           label_options:
             label_ranges: true
             label_decimals: 0
+          no_data_label: null
         mapvalues:
           argnames: df
           argvalues: ${{ workflow.drop_nan_values.return }}
@@ -465,6 +470,8 @@ workflow:
           input_column_name: density_bins
           colormap: RdYlGn_r
           output_column_name: density_colormap
+          no_data_color: null
+          no_data_value: null
         mapvalues:
           argnames: df
           argvalues: ${{ workflow.classify_fd.return }}
