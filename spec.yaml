@@ -262,6 +262,19 @@ workflow:
   - name: Map Base Layers
     id: base_map_defs
     task: set_base_maps
+  - name: Gate events for the map
+    id: events_for_map
+    task: maybe_skip_df
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+        - all_geometry_are_none
+    partial:
+      skip: false
+    mapvalues:
+      argnames: df
+      argvalues: ${{ workflow.rename_display_columns.return }}
   - name: Persist events to parquet
     id: persist_events_parquet
     task: persist_geoarrow_for_pydeck
@@ -275,17 +288,16 @@ workflow:
       filename: null
     mapvalues:
       argnames: gdf
-      argvalues: ${{ workflow.rename_display_columns.return }}
+      argvalues: ${{ workflow.events_for_map.return }}
   - name: Combine patrol events gdf and data url
     id: combine_events_gdf_and_url
+    task: groupbykey_passthrough_skip
     skipif:
       conditions:
-        - any_keyed_iterables_are_skips
-      unpack_depth: 1
-    task: groupbykey
+        - never
     partial:
       iterables:
-        - ${{ workflow.rename_display_columns.return }}
+        - ${{ workflow.events_for_map.return }}
         - ${{ workflow.persist_events_parquet.return }}
   - name: Create map layer from grouped Events
     id: grouped_events_map_layer
@@ -477,6 +489,19 @@ workflow:
         mapvalues:
           argnames: df
           argvalues: ${{ workflow.rename_density_output.return }}
+      - name: Gate event density for the map
+        id: event_count_for_map
+        task: maybe_skip_df
+        skipif:
+          conditions:
+            - any_is_empty_df
+            - any_dependency_skipped
+            - all_geometry_are_none
+        partial:
+          skip: false
+        mapvalues:
+          argnames: df
+          argvalues: ${{ workflow.event_count_crs.return }}
       - name: Persist event count to parquet
         id: persist_event_count_parquet
         task: persist_geoarrow_for_pydeck
@@ -490,17 +515,16 @@ workflow:
           filename: null
         mapvalues:
           argnames: gdf
-          argvalues: ${{ workflow.event_count_crs.return }}
+          argvalues: ${{ workflow.event_count_for_map.return }}
       - name: Combine event count gdf and data url
         id: combine_events_count_gdf_and_url
+        task: groupbykey_passthrough_skip
         skipif:
           conditions:
-            - any_keyed_iterables_are_skips
-          unpack_depth: 1
-        task: groupbykey
+            - never
         partial:
           iterables:
-            - ${{ workflow.event_count_crs.return }}
+            - ${{ workflow.event_count_for_map.return }}
             - ${{ workflow.persist_event_count_parquet.return }}
       - name: Create map layer from Event Counts
         id: grouped_fd_map_layer
