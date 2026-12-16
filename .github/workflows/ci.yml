@@ -9,7 +9,7 @@ on:
 
 jobs:
   parse-test-cases:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       cases: ${{ steps.parse.outputs.cases }}
       first_case: ${{ steps.parse.outputs.first_case }}
@@ -55,7 +55,7 @@ jobs:
 
   test:
     needs: parse-test-cases
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -84,7 +84,7 @@ jobs:
 
   docker:
     needs: parse-test-cases
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - name: Install pixi
@@ -114,7 +114,7 @@ jobs:
     if: |
       github.event_name == 'pull_request' &&
       contains(github.event.pull_request.labels.*.name, 'snapshot-update')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     concurrency:
@@ -146,7 +146,7 @@ jobs:
 
   recompile-workflows:
     needs: parse-test-cases
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
